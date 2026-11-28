@@ -60,14 +60,14 @@ RSpec.describe "GET /api/v1/me", type: :request do
 
   it "includes the account's name, phone, and church name for the Profile page" do
     church  = create(:church, name: "JCC AG")
-    account = create(:account, first_name: "Chad", last_name: "Singleton", phone: "(239) 887-1600")
+    account = create(:account, first_name: "Chad", last_name: "Singleton", phone: "(555) 010-0142")
     create(:membership, :admin, church: church, account: account)
 
     use_tenant_host!(church)
     get "/api/v1/me", headers: auth_headers(account)
     body = JSON.parse(response.body)
     expect(body["name"]).to eq("Chad Singleton")
-    expect(body["phone"]).to eq("(239) 887-1600")
+    expect(body["phone"]).to eq("(555) 010-0142")
     expect(body["church_name"]).to eq("JCC AG")
   end
 
