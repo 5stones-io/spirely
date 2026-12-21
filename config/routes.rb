@@ -153,6 +153,17 @@ Spirely::Engine.routes.draw do
         resource  :groups_overview, only: [:show], controller: "groups_overview"
         # Kudos (5ST-60). People are addressed by Planning Center person id
         # — someone can get points before they're synced as a Person.
+        # Ministry Planning (module "planning"): the draft plan, publishing.
+        get    "planning",                    to: "planning#show"
+        get    "planning/versions",           to: "planning#versions"
+        post   "planning/publish",            to: "planning#publish"
+        post   "planning/discard",            to: "planning#discard"
+        post   "planning/domains",            to: "planning#create_domain"
+        patch  "planning/domains/:id",        to: "planning#update_domain"
+        delete "planning/domains/:id",        to: "planning#destroy_domain"
+        post   "planning/ministries",         to: "planning#create_ministry"
+        patch  "planning/ministries/:id",     to: "planning#update_ministry"
+        delete "planning/ministries/:id",     to: "planning#destroy_ministry"
         get   "time_entries",                to: "time_entries#index"
         get   "time_categories",             to: "time_categories#index"
         post  "time_categories",             to: "time_categories#create"
