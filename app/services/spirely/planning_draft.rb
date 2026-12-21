@@ -103,7 +103,7 @@ module Spirely
     # published version is only archived, so discarding can bring it back.
     def remove!(record)
       published_ids = record.is_a?(PlanningDomain) ? published_domains : published_ministries
-      if published_ids.key?(record.id) || ever_published?(record)
+      if published_ids.key?(record.id)
         record.update!(archived_at: Time.current)
       else
         record.destroy!
@@ -135,11 +135,6 @@ module Spirely
     def reset!
       remove_instance_variable(:@published) if defined?(@published)
       @changes = @published_domains = @published_ministries = nil
-    end
-
-    def ever_published?(record)
-      key = record.is_a?(PlanningDomain) ? "domains" : "ministries"
-      @church.planning_versions.where("snapshot -> ? @> ?", key, [{ id: record.id }].to_json).exists?
     end
 
     def published_domains
