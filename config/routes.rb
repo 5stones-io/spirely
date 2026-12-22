@@ -168,6 +168,11 @@ Spirely::Engine.routes.draw do
         get    "planning/events",             to: "planning_events#index"
         post   "planning/events/accept_suggestions", to: "planning_events#accept_suggestions"
         patch  "planning/events/:id",         to: "planning_events#update"
+        # …and events planned in Spirely before they're in PCO.
+        get    "planning/proposals",          to: "planning_proposals#index"
+        post   "planning/proposals",          to: "planning_proposals#create"
+        patch  "planning/proposals/:id",      to: "planning_proposals#update"
+        delete "planning/proposals/:id",      to: "planning_proposals#destroy"
         get   "time_entries",                to: "time_entries#index"
         get   "time_categories",             to: "time_categories#index"
         post  "time_categories",             to: "time_categories#create"

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_21_000002) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_21_000003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pgcrypto"
   enable_extension "plpgsql"
@@ -622,6 +622,27 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_21_000002) do
     t.index ["leader_person_id"], name: "index_spirely_planning_ministries_on_leader_person_id"
   end
 
+  create_table "spirely_planning_proposals", force: :cascade do |t|
+    t.bigint "church_id", null: false
+    t.bigint "ministry_id"
+    t.bigint "calendar_event_id"
+    t.string "name", null: false
+    t.string "kind", default: "event", null: false
+    t.string "status", default: "tentative", null: false
+    t.date "starts_on", null: false
+    t.date "ends_on"
+    t.string "time_note"
+    t.text "note"
+    t.boolean "for_families", default: false, null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["calendar_event_id"], name: "index_spirely_planning_proposals_on_calendar_event_id"
+    t.index ["church_id", "starts_on"], name: "index_spirely_planning_proposals_on_church_id_and_starts_on"
+    t.index ["church_id"], name: "index_spirely_planning_proposals_on_church_id"
+    t.index ["ministry_id"], name: "index_spirely_planning_proposals_on_ministry_id"
+  end
+
   create_table "spirely_planning_versions", force: :cascade do |t|
     t.bigint "church_id", null: false
     t.integer "number", null: false
@@ -1038,6 +1059,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_21_000002) do
   add_foreign_key "spirely_planning_ministries", "churches"
   add_foreign_key "spirely_planning_ministries", "spirely_people", column: "leader_person_id", on_delete: :nullify
   add_foreign_key "spirely_planning_ministries", "spirely_planning_domains", column: "domain_id"
+  add_foreign_key "spirely_planning_proposals", "churches"
+  add_foreign_key "spirely_planning_proposals", "spirely_calendar_events", column: "calendar_event_id", on_delete: :nullify
+  add_foreign_key "spirely_planning_proposals", "spirely_planning_ministries", column: "ministry_id"
   add_foreign_key "spirely_planning_versions", "accounts", column: "published_by_account_id", on_delete: :nullify
   add_foreign_key "spirely_planning_versions", "churches"
   add_foreign_key "spirely_points_entries", "accounts", column: "awarded_by_account_id", on_delete: :nullify
