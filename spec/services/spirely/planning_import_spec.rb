@@ -48,4 +48,27 @@ RSpec.describe Spirely::PlanningImport do
     expect { described_class.new(church).call(plan) }.to raise_error(ActiveRecord::RecordInvalid)
     expect(church.planning_domains.count).to eq(0)
   end
+
+  it "loads proposed events, in a ministry or church-wide" do
+    plan["domains"][0]["ministries"][1] = {
+      "name" => "Prayer",
+      "proposals" => [{ "name" => "Prayer and Fasting Day", "starts_on" => "2027-01-23", "time" => "10 AM to 4 PM",
+                        "status" => "confirmed" }],
+    }
+    plan["proposals"] = [
+      { "name" => "Last day of school", "starts_on" => "2027-06-16", "kind" => "notice", "note" => "Early release" },
+      { "name" => "Kids Camp", "starts_on" => "2027-07-05", "ends_on" => "2027-07-09", "for_families" => true },
+    ]
+
+    described_class.new(church).call(plan)
+
+    prayer = church.planning_proposals.find_by!(name: "Prayer and Fasting Day")
+    expect(prayer).to have_attributes(ministry: church.planning_ministries.find_by!(name: "Prayer"),
+                                      starts_on: Date.new(2027, 1, 23), ends_on: nil, time_note: "10 AM to 4 PM",
+                                      status: "confirmed", kind: "event")
+    expect(church.planning_proposals.find_by!(name: "Last day of school"))
+      .to have_attributes(ministry: nil, kind: "notice", status: "tentative", note: "Early release")
+    expect(church.planning_proposals.find_by!(name: "Kids Camp"))
+      .to have_attributes(ends_on: Date.new(2027, 7, 9), for_families: true)
+  end
 end

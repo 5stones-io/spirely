@@ -8,6 +8,8 @@ module Spirely
     belongs_to :leader, class_name: "Spirely::Person", foreign_key: :leader_person_id, optional: true
     has_many :assignments, class_name: "Spirely::PlanningAssignment", foreign_key: :ministry_id,
                            inverse_of: :ministry
+    has_many :proposals, class_name: "Spirely::PlanningProposal", foreign_key: :ministry_id,
+                         inverse_of: :ministry
 
     normalizes :name, with: ->(n) { n.to_s.strip }
 

@@ -10,10 +10,12 @@ module Spirely
   # Snapshot shape (PlanningVersion#snapshot), active rows only:
   #   { "domains"     => [{ "id", "name", "color", "position" }],
   #     "ministries"  => [{ "id", "domain_id", "name", "leader_person_id", "position" }],
-  #     "assignments" => [{ "event_id", "ministry_id" }] }
+  #     "assignments" => [{ "event_id", "ministry_id" }],
+  #     "proposals"   => [{ "id", PlanningProposal::FIELDS… }] }
   #
   # Assignments put PCO Calendar events (Spirely::CalendarEvent) into
-  # ministries. Versions published before they existed have none.
+  # ministries; proposals are events planned in Spirely before they're in
+  # PCO. Versions published before either existed have none.
   class PlanningDraft
     class Error < StandardError
       attr_reader :code
@@ -45,8 +47,11 @@ module Spirely
             "leader_person_id" => m.leader_person_id, "position" => m.position }
         end,
         "assignments" => assignments.sort.map { |event_id, ministry_id| { "event_id" => event_id, "ministry_id" => ministry_id } },
+        "proposals" => proposals.map(&:snapshot_attributes),
       }
     end
+
+    def proposals = @church.planning_proposals.active.ordered.to_a
 
     # { calendar event id => ministry id } as the draft has them.
     def assignments
@@ -59,7 +64,7 @@ module Spirely
     # "In this draft" panel. Moving a row changes its neighbours' positions
     # too, so order is compared per domain ("reordered"), not per row.
     def changes
-      @changes ||= domain_changes + ministry_changes + reorder_changes + assignment_changes
+      @changes ||= domain_changes + ministry_changes + reorder_changes + assignment_changes + proposal_changes
     end
 
     # "new", "changed" or nil, for a domain's badge.
@@ -84,6 +89,13 @@ module Spirely
       return nil if before == now
       return "new" if before.nil?
       now.nil? ? "removed" : "moved"
+    end
+
+    # "new", "changed" or nil, for a proposal's badge.
+    def proposal_status(proposal)
+      before = published_proposals[proposal.id]
+      return "new" unless before
+      "changed" if before.except("id") != proposal.snapshot_attributes.except("id")
     end
 
     def publish!(account:, note: nil)
@@ -112,6 +124,7 @@ module Spirely
                  &.update!(domain_id: m["domain_id"], name: m["name"], leader_person_id: m["leader_person_id"],
                            position: m["position"], archived_at: nil)
         end
+        restore_proposals!
         @church.planning_ministries.active.where.not(id: published_ministries.keys).each { |m| remove!(m) }
         @church.planning_domains.active.where.not(id: published_domains.keys).each { |d| remove!(d) }
         restore_assignments!
@@ -121,13 +134,24 @@ module Spirely
 
     # Deletes a domain or ministry from the draft. One that's in the
     # published version is only archived, so discarding can bring it back.
-    # A ministry's events are unassigned; discarding brings them back.
+    # A ministry's events are unassigned and its proposals removed too;
+    # discarding brings them back.
     def remove!(record)
-      PlanningAssignment.where(ministry_id: record.id).delete_all if record.is_a?(PlanningMinistry)
-      published_ids = record.is_a?(PlanningDomain) ? published_domains : published_ministries
+      if record.is_a?(PlanningMinistry)
+        PlanningAssignment.where(ministry_id: record.id).delete_all
+        record.proposals.active.each { |p| remove!(p) }
+      end
+      published_ids = case record
+                      when PlanningDomain then published_domains
+                      when PlanningMinistry then published_ministries
+                      else published_proposals
+                      end
       if published_ids.key?(record.id)
         record.update!(archived_at: Time.current)
       else
+        # A published proposal moved into this new ministry is archived
+        # above but still points here; discard puts its ministry back.
+        PlanningProposal.where(ministry_id: record.id).update_all(ministry_id: nil) if record.is_a?(PlanningMinistry)
         record.destroy!
       end
       reset!
@@ -157,6 +181,56 @@ module Spirely
     def reset!
       remove_instance_variable(:@published) if defined?(@published)
       @changes = @published_domains = @published_ministries = @published_assignments = @assignments = nil
+      @published_proposals = nil
+    end
+
+    def published_proposals
+      @published_proposals ||= (published&.proposals || []).index_by { |p| p["id"] }
+    end
+
+    # Puts published proposals back as they were (even out of a ministry
+    # added since, so removing that ministry doesn't take them), and removes
+    # ones added since. A proposal whose ministry or PCO event is gone for
+    # good is dropped.
+    def restore_proposals!
+      ministry_ids = @church.planning_ministries.pluck(:id).to_set
+      event_ids = @church.calendar_events.pluck(:id).to_set
+      published_proposals.each_value do |p|
+        record = @church.planning_proposals.find_by(id: p["id"])
+        next unless record
+        next if p["ministry_id"] && !ministry_ids.include?(p["ministry_id"])
+
+        attrs = p.slice(*PlanningProposal::FIELDS)
+        attrs["calendar_event_id"] = nil unless event_ids.include?(attrs["calendar_event_id"])
+        record.update!(attrs.merge("archived_at" => nil))
+      end
+      @church.planning_proposals.active.where.not(id: published_proposals.keys).each { |p| remove!(p) }
+    end
+
+    # One line per ministry (and one for church-wide) whose proposals
+    # changed: how many were added, removed and edited.
+    def proposal_changes
+      counts = Hash.new { |h, k| h[k] = { added: 0, removed: 0, changed: 0 } }
+      current = proposals
+      current.each do |p|
+        status = proposal_status(p)
+        counts[p.ministry_id][:added] += 1 if status == "new"
+        counts[p.ministry_id][:changed] += 1 if status == "changed"
+      end
+      ids = current.map(&:id).to_set
+      published_proposals.each_value do |p|
+        counts[p["ministry_id"]][:removed] += 1 unless ids.include?(p["id"])
+      end
+
+      names = ministries.to_h { |m| [m.id, m.name] }
+      counts.filter_map do |ministry_id, c|
+        if ministry_id.nil?
+          change("proposals_changed", "church", nil, "Church-wide", **c)
+        else
+          name = names[ministry_id] || published_ministries.dig(ministry_id, "name")
+          change("proposals_changed", "ministry", ministry_id, name, **c) if name
+        end
+      end
     end
 
     def published_assignments
