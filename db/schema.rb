@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_21_000001) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_21_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pgcrypto"
   enable_extension "plpgsql"
@@ -144,6 +144,39 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_21_000001) do
     t.index ["church_id", "pco_event_time_id"], name: "index_spirely_attendances_on_church_id_and_pco_event_time_id"
     t.index ["location_id"], name: "index_spirely_attendances_on_location_id"
     t.index ["person_id", "pco_event_id", "checked_in_at"], name: "index_attendances_on_person_event_checkin"
+  end
+
+  create_table "spirely_calendar_event_instances", force: :cascade do |t|
+    t.bigint "church_id", null: false
+    t.bigint "calendar_event_id", null: false
+    t.string "pco_instance_id", null: false
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at"
+    t.boolean "all_day", default: false, null: false
+    t.boolean "canceled", default: false, null: false
+    t.string "location"
+    t.string "recurrence"
+    t.datetime "removed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["calendar_event_id"], name: "index_spirely_calendar_event_instances_on_calendar_event_id"
+    t.index ["church_id", "pco_instance_id"], name: "idx_on_church_id_pco_instance_id_2c793863a2", unique: true
+    t.index ["church_id", "starts_at"], name: "idx_on_church_id_starts_at_434f590c50"
+  end
+
+  create_table "spirely_calendar_events", force: :cascade do |t|
+    t.bigint "church_id", null: false
+    t.string "pco_event_id", null: false
+    t.string "name", null: false
+    t.text "summary"
+    t.boolean "visible_in_church_center", default: false, null: false
+    t.string "approval_status"
+    t.jsonb "tags", default: [], null: false
+    t.datetime "removed_at"
+    t.datetime "pco_last_synced_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["church_id", "pco_event_id"], name: "index_spirely_calendar_events_on_church_id_and_pco_event_id", unique: true
   end
 
   create_table "spirely_children", force: :cascade do |t|
@@ -553,6 +586,17 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_21_000001) do
     t.index ["church_id", "pco_person_id"], name: "index_spirely_people_on_church_id_and_pco_person_id", unique: true
   end
 
+  create_table "spirely_planning_assignments", force: :cascade do |t|
+    t.bigint "church_id", null: false
+    t.bigint "calendar_event_id", null: false
+    t.bigint "ministry_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["calendar_event_id"], name: "index_spirely_planning_assignments_on_calendar_event_id", unique: true
+    t.index ["church_id"], name: "index_spirely_planning_assignments_on_church_id"
+    t.index ["ministry_id"], name: "index_spirely_planning_assignments_on_ministry_id"
+  end
+
   create_table "spirely_planning_domains", force: :cascade do |t|
     t.bigint "church_id", null: false
     t.string "name", null: false
@@ -849,6 +893,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_21_000001) do
     t.datetime "services_last_synced_at"
     t.datetime "services_access_denied_at"
     t.datetime "checkins_history_synced_at"
+    t.datetime "calendar_last_synced_at"
+    t.datetime "calendar_access_denied_at"
     t.index ["church_id"], name: "index_spirely_sync_settings_on_church_id", unique: true
   end
 
@@ -919,6 +965,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_21_000001) do
   add_foreign_key "spirely_attendances", "churches"
   add_foreign_key "spirely_attendances", "spirely_locations", column: "location_id"
   add_foreign_key "spirely_attendances", "spirely_people", column: "person_id"
+  add_foreign_key "spirely_calendar_event_instances", "churches"
+  add_foreign_key "spirely_calendar_event_instances", "spirely_calendar_events", column: "calendar_event_id"
+  add_foreign_key "spirely_calendar_events", "churches"
   add_foreign_key "spirely_children", "accounts", column: "ministry_interests_updated_by_id", on_delete: :nullify
   add_foreign_key "spirely_children", "churches"
   add_foreign_key "spirely_children", "spirely_families", column: "family_id"
@@ -982,6 +1031,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_21_000001) do
   add_foreign_key "spirely_kudos_settings", "churches"
   add_foreign_key "spirely_locations", "churches"
   add_foreign_key "spirely_people", "churches"
+  add_foreign_key "spirely_planning_assignments", "churches"
+  add_foreign_key "spirely_planning_assignments", "spirely_calendar_events", column: "calendar_event_id"
+  add_foreign_key "spirely_planning_assignments", "spirely_planning_ministries", column: "ministry_id"
   add_foreign_key "spirely_planning_domains", "churches"
   add_foreign_key "spirely_planning_ministries", "churches"
   add_foreign_key "spirely_planning_ministries", "spirely_people", column: "leader_person_id", on_delete: :nullify

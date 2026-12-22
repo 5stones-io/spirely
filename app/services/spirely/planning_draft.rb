@@ -8,8 +8,12 @@ module Spirely
   # edits themselves: what changed is worked out by comparing the two.
   #
   # Snapshot shape (PlanningVersion#snapshot), active rows only:
-  #   { "domains"    => [{ "id", "name", "color", "position" }],
-  #     "ministries" => [{ "id", "domain_id", "name", "leader_person_id", "position" }] }
+  #   { "domains"     => [{ "id", "name", "color", "position" }],
+  #     "ministries"  => [{ "id", "domain_id", "name", "leader_person_id", "position" }],
+  #     "assignments" => [{ "event_id", "ministry_id" }] }
+  #
+  # Assignments put PCO Calendar events (Spirely::CalendarEvent) into
+  # ministries. Versions published before they existed have none.
   class PlanningDraft
     class Error < StandardError
       attr_reader :code
@@ -40,7 +44,13 @@ module Spirely
           { "id" => m.id, "domain_id" => m.domain_id, "name" => m.name,
             "leader_person_id" => m.leader_person_id, "position" => m.position }
         end,
+        "assignments" => assignments.sort.map { |event_id, ministry_id| { "event_id" => event_id, "ministry_id" => ministry_id } },
       }
+    end
+
+    # { calendar event id => ministry id } as the draft has them.
+    def assignments
+      @assignments ||= @church.planning_assignments.pluck(:calendar_event_id, :ministry_id).to_h
     end
 
     def has_changes? = changes.any?
@@ -49,7 +59,7 @@ module Spirely
     # "In this draft" panel. Moving a row changes its neighbours' positions
     # too, so order is compared per domain ("reordered"), not per row.
     def changes
-      @changes ||= domain_changes + ministry_changes + reorder_changes
+      @changes ||= domain_changes + ministry_changes + reorder_changes + assignment_changes
     end
 
     # "new", "changed" or nil, for a domain's badge.
@@ -65,6 +75,15 @@ module Spirely
       return "new" unless before
       return "moved" if before["domain_id"] != ministry.domain_id
       "changed" if before["name"] != ministry.name || before["leader_person_id"] != ministry.leader_person_id
+    end
+
+    # "new", "moved", "removed" or nil, for an event's assignment.
+    def assignment_status(event_id)
+      before = published_assignments[event_id]
+      now = assignments[event_id]
+      return nil if before == now
+      return "new" if before.nil?
+      now.nil? ? "removed" : "moved"
     end
 
     def publish!(account:, note: nil)
@@ -95,13 +114,16 @@ module Spirely
         end
         @church.planning_ministries.active.where.not(id: published_ministries.keys).each { |m| remove!(m) }
         @church.planning_domains.active.where.not(id: published_domains.keys).each { |d| remove!(d) }
+        restore_assignments!
       end
       reset!
     end
 
     # Deletes a domain or ministry from the draft. One that's in the
     # published version is only archived, so discarding can bring it back.
+    # A ministry's events are unassigned; discarding brings them back.
     def remove!(record)
+      PlanningAssignment.where(ministry_id: record.id).delete_all if record.is_a?(PlanningMinistry)
       published_ids = record.is_a?(PlanningDomain) ? published_domains : published_ministries
       if published_ids.key?(record.id)
         record.update!(archived_at: Time.current)
@@ -134,7 +156,49 @@ module Spirely
 
     def reset!
       remove_instance_variable(:@published) if defined?(@published)
-      @changes = @published_domains = @published_ministries = nil
+      @changes = @published_domains = @published_ministries = @published_assignments = @assignments = nil
+    end
+
+    def published_assignments
+      @published_assignments ||= (published&.assignments || []).to_h { |a| [a["event_id"], a["ministry_id"]] }
+    end
+
+    # Replaces the draft's assignments with the published ones, skipping any
+    # whose event or ministry no longer exists.
+    def restore_assignments!
+      @church.planning_assignments.delete_all
+      events = @church.calendar_events.where(id: published_assignments.keys).pluck(:id).to_set
+      ministries = @church.planning_ministries.active.where(id: published_assignments.values).pluck(:id).to_set
+      now = Time.current
+      rows = published_assignments.filter_map do |event_id, ministry_id|
+        next unless events.include?(event_id) && ministries.include?(ministry_id)
+
+        { church_id: @church.id, calendar_event_id: event_id, ministry_id: ministry_id, created_at: now, updated_at: now }
+      end
+      PlanningAssignment.insert_all!(rows) if rows.any?
+    end
+
+    # One line per ministry whose events changed, with how many came in and
+    # went out, rather than one per event: a first pass can touch hundreds.
+    def assignment_changes
+      added = Hash.new(0)
+      removed = Hash.new(0)
+      (published_assignments.keys | assignments.keys).each do |event_id|
+        before = published_assignments[event_id]
+        now = assignments[event_id]
+        next if before == now
+
+        removed[before] += 1 if before
+        added[now] += 1 if now
+      end
+
+      names = ministries.to_h { |m| [m.id, m.name] }
+      (added.keys | removed.keys).filter_map do |id|
+        name = names[id] || published_ministries.dig(id, "name")
+        next unless name
+
+        change("events_changed", "ministry", id, name, added: added[id], removed: removed[id])
+      end
     end
 
     def published_domains

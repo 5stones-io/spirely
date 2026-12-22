@@ -54,6 +54,12 @@ module Spirely
                 Spirely::PcoServicesSyncJob.perform_later(Current.church.id)
                 enqueued << "services"
               end
+
+              # Read-only Calendar mirror for Ministry Planning.
+              if Current.church.module_enabled?("planning")
+                Spirely::PcoCalendarSyncJob.perform_later(Current.church.id)
+                enqueued << "calendar"
+              end
             end
           end
 

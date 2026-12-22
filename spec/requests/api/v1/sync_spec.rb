@@ -46,4 +46,12 @@ RSpec.describe "POST /api/v1/sync/trigger", type: :request do
 
     expect(trigger(create(:church, enabled_modules: ["kidsmin"]))).not_to include("services")
   end
+
+  it "queues the Calendar sync only when Ministry Planning is on" do
+    church = create(:church, enabled_modules: ["planning"])
+    expect { expect(trigger(church)).to include("calendar") }
+      .to have_enqueued_job(Spirely::PcoCalendarSyncJob).with(church.id)
+
+    expect(trigger(create(:church, enabled_modules: ["kidsmin"]))).not_to include("calendar")
+  end
 end

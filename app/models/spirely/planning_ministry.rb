@@ -6,6 +6,8 @@ module Spirely
     belongs_to :church
     belongs_to :domain, class_name: "Spirely::PlanningDomain", inverse_of: :ministries
     belongs_to :leader, class_name: "Spirely::Person", foreign_key: :leader_person_id, optional: true
+    has_many :assignments, class_name: "Spirely::PlanningAssignment", foreign_key: :ministry_id,
+                           inverse_of: :ministry
 
     normalizes :name, with: ->(n) { n.to_s.strip }
 
