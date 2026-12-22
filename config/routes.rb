@@ -164,6 +164,10 @@ Spirely::Engine.routes.draw do
         post   "planning/ministries",         to: "planning#create_ministry"
         patch  "planning/ministries/:id",     to: "planning#update_ministry"
         delete "planning/ministries/:id",     to: "planning#destroy_ministry"
+        # …and which ministry each PCO Calendar event belongs to.
+        get    "planning/events",             to: "planning_events#index"
+        post   "planning/events/accept_suggestions", to: "planning_events#accept_suggestions"
+        patch  "planning/events/:id",         to: "planning_events#update"
         get   "time_entries",                to: "time_entries#index"
         get   "time_categories",             to: "time_categories#index"
         post  "time_categories",             to: "time_categories#create"

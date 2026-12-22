@@ -13,5 +13,6 @@ module Spirely
 
     def domains = snapshot.fetch("domains", [])
     def ministries = snapshot.fetch("ministries", [])
+    def assignments = snapshot.fetch("assignments", [])
   end
 end

@@ -97,8 +97,12 @@ class Church < ApplicationRecord
   has_many :service_team_leaders, class_name: "Spirely::ServiceTeamLeader", dependent: :delete_all
   has_many :service_plans, class_name: "Spirely::ServicePlan"
   has_many :service_plan_people, class_name: "Spirely::ServicePlanPerson"
-  # Ministry Planning (module "planning"). Ministries before domains, so
-  # deleting a church doesn't trip the ministries' domain foreign key.
+  # Ministry Planning (module "planning"). Assignments before events and
+  # ministries, ministries before domains, instances before events, so
+  # deleting a church doesn't trip a foreign key.
+  has_many :planning_assignments, class_name: "Spirely::PlanningAssignment", dependent: :delete_all
+  has_many :calendar_event_instances, class_name: "Spirely::CalendarEventInstance", dependent: :delete_all
+  has_many :calendar_events, class_name: "Spirely::CalendarEvent", dependent: :delete_all
   has_many :planning_ministries, class_name: "Spirely::PlanningMinistry", dependent: :delete_all
   has_many :planning_domains, class_name: "Spirely::PlanningDomain", dependent: :delete_all
   has_many :planning_versions, class_name: "Spirely::PlanningVersion", dependent: :delete_all
