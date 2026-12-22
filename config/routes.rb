@@ -60,6 +60,8 @@ Spirely::Engine.routes.draw do
 
       # Small Groups (5ST-55): a leader's/member's own schedule, and the
       # no-sign-in accept/decline page behind schedule emails and texts.
+      # Ministry Planning timeline (staff: the published plan; admins: draft too).
+      get    "planning/timeline",                       to: "planning_timeline#show"
       get    "my_groups",                               to: "my_groups#show"
       post   "my_groups/groups/:group_id/sign_up",       to: "my_groups#sign_up"
       put    "my_groups/groups/:group_id/schedule_slot", to: "my_groups#assign"
