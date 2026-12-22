@@ -7,6 +7,7 @@ class Church < ApplicationRecord
     "kidsmin"     => { label: "Kids Ministry" },
     "smallgroups" => { label: "Small Groups" },
     "kudos"       => { label: "Kudos" },
+    "planning"    => { label: "Ministry Planning" },
   }.freeze
   KNOWN_MODULES = MODULES.keys.freeze
   # Core features a church can turn off (Church#disabled_features, 5ST-81).
@@ -96,6 +97,11 @@ class Church < ApplicationRecord
   has_many :service_team_leaders, class_name: "Spirely::ServiceTeamLeader", dependent: :delete_all
   has_many :service_plans, class_name: "Spirely::ServicePlan"
   has_many :service_plan_people, class_name: "Spirely::ServicePlanPerson"
+  # Ministry Planning (module "planning"). Ministries before domains, so
+  # deleting a church doesn't trip the ministries' domain foreign key.
+  has_many :planning_ministries, class_name: "Spirely::PlanningMinistry", dependent: :delete_all
+  has_many :planning_domains, class_name: "Spirely::PlanningDomain", dependent: :delete_all
+  has_many :planning_versions, class_name: "Spirely::PlanningVersion", dependent: :delete_all
   has_one  :church_integration, class_name: "Spirely::ChurchIntegration", dependent: :destroy
   has_one  :sync_setting, class_name: "Spirely::SyncSetting", dependent: :destroy
 

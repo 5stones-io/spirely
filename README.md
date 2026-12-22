@@ -8,8 +8,8 @@ self-hosted app both mount it.
 It has churches and staff, families and kids, sign-in (Rodauth under
 `/auth`: email + password, with an authenticator code for staff), Planning
 Center sync (people, households, Check-Ins, Groups, Services), and the JSON
-API under `/api/v1`. Ministry features such as Kids Ministry, Small Groups
-and Kudos are modules a church turns on.
+API under `/api/v1`. Ministry features such as Kids Ministry, Small Groups,
+Kudos and Ministry Planning are modules a church turns on.
 
 The repo is also a standalone Rails app, so the gem runs its own specs:
 

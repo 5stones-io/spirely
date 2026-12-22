@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_21_000001) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_21_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pgcrypto"
   enable_extension "plpgsql"
@@ -553,6 +553,44 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_21_000001) do
     t.index ["church_id", "pco_person_id"], name: "index_spirely_people_on_church_id_and_pco_person_id", unique: true
   end
 
+  create_table "spirely_planning_domains", force: :cascade do |t|
+    t.bigint "church_id", null: false
+    t.string "name", null: false
+    t.string "color", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["church_id"], name: "index_spirely_planning_domains_on_church_id"
+  end
+
+  create_table "spirely_planning_ministries", force: :cascade do |t|
+    t.bigint "church_id", null: false
+    t.bigint "domain_id", null: false
+    t.bigint "leader_person_id"
+    t.string "name", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["church_id"], name: "index_spirely_planning_ministries_on_church_id"
+    t.index ["domain_id"], name: "index_spirely_planning_ministries_on_domain_id"
+    t.index ["leader_person_id"], name: "index_spirely_planning_ministries_on_leader_person_id"
+  end
+
+  create_table "spirely_planning_versions", force: :cascade do |t|
+    t.bigint "church_id", null: false
+    t.integer "number", null: false
+    t.jsonb "snapshot", default: {}, null: false
+    t.string "note"
+    t.bigint "published_by_account_id"
+    t.datetime "published_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["church_id", "number"], name: "index_spirely_planning_versions_on_church_id_and_number", unique: true
+    t.index ["church_id"], name: "index_spirely_planning_versions_on_church_id"
+    t.index ["published_by_account_id"], name: "index_spirely_planning_versions_on_published_by_account_id"
+  end
+
   create_table "spirely_points_entries", force: :cascade do |t|
     t.bigint "church_id", null: false
     t.bigint "person_id", null: false
@@ -944,6 +982,12 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_21_000001) do
   add_foreign_key "spirely_kudos_settings", "churches"
   add_foreign_key "spirely_locations", "churches"
   add_foreign_key "spirely_people", "churches"
+  add_foreign_key "spirely_planning_domains", "churches"
+  add_foreign_key "spirely_planning_ministries", "churches"
+  add_foreign_key "spirely_planning_ministries", "spirely_people", column: "leader_person_id", on_delete: :nullify
+  add_foreign_key "spirely_planning_ministries", "spirely_planning_domains", column: "domain_id"
+  add_foreign_key "spirely_planning_versions", "accounts", column: "published_by_account_id", on_delete: :nullify
+  add_foreign_key "spirely_planning_versions", "churches"
   add_foreign_key "spirely_points_entries", "accounts", column: "awarded_by_account_id", on_delete: :nullify
   add_foreign_key "spirely_points_entries", "churches"
   add_foreign_key "spirely_points_entries", "spirely_people", column: "person_id"

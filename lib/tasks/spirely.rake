@@ -97,3 +97,20 @@ namespace :spirely do
     end
   end
 end
+
+namespace :spirely do
+  namespace :planning do
+    # Ministry Planning: load a church's starting domains and ministries
+    # into its draft (Spirely::PlanningImport documents the file). Admins
+    # review and publish it themselves.
+    desc "Load a starting ministry plan from YAML. Usage: rails \"spirely:planning:import[church-slug,path/to/plan.yml]\""
+    task :import, [:church, :path] => :environment do |_, args|
+      abort "Usage: rails \"spirely:planning:import[church-slug,path/to/plan.yml]\"" if args.to_h.values_at(:church, :path).any?(&:blank?)
+
+      church = Church.find_by!(slug: args[:church])
+      Spirely::PlanningImport.new(church).call_file(args[:path])
+      puts "Loaded #{church.planning_domains.count} domains and #{church.planning_ministries.count} ministries " \
+           "into #{church.name}'s draft. Nothing is published yet."
+    end
+  end
+end
